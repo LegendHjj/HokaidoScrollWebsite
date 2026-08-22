@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#030810" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='16' fill='%23030810'/%3E%3Cpath d='M16 6v20M7.34 11l17.32 10M7.34 21l17.32-10' stroke='%23f3f6f8' stroke-width='1.5'/%3E%3C/svg%3E" />
+    <meta
+      name="description"
+      content="A cinematic journey through the snow, silence, and northern light of Hokkaido."
+    />
+    <title>Hokkaido — A Journey Through Winter</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#chapter-00">Skip to the journey</a>
+
+    <div class="loader" id="loader" role="status" aria-live="polite">
+      <div class="loader__snow" aria-hidden="true"></div>
+      <div class="loader__content">
+        <p class="loader__jp" lang="ja">北海道</p>
+        <p class="loader__name">HOKKAIDO</p>
+        <p class="loader__status">Raising the winter landscape</p>
+        <div class="loader__line"><span id="loader-line"></span></div>
+        <p class="loader__percent"><span id="loader-percent">0</span>%</p>
+      </div>
+    </div>
+
+    <div class="scene" id="scene" aria-hidden="true">
+      <canvas class="scene__canvas" id="webgl"></canvas>
+      <div class="scene__plates">
+        <img class="scene-plate" data-chapter="0" data-depth="0.18" src="./assets/backgrounds/first-snow.webp" alt="" />
+        <img class="scene-plate" data-chapter="1" data-depth="0.14" src="./assets/backgrounds/sapporo-park-clean.webp" alt="" />
+        <img class="scene-plate scene-plate--soft" data-chapter="1" data-depth="0.08" data-strength="0.34" src="./assets/backgrounds/sapporo-skyline-clean.webp" alt="" />
+        <img class="scene-plate scene-plate--white" data-chapter="2" data-depth="0.12" src="./assets/backgrounds/first-snow.webp" alt="" />
+        <img class="scene-plate" data-chapter="3" data-depth="0.11" src="./assets/backgrounds/northern-light.webp" alt="" />
+        <img class="scene-plate" data-chapter="4" data-depth="0.08" src="./assets/backgrounds/northern-light-v2.webp" alt="" />
+        <img class="scene-plate scene-plate--dawn" data-chapter="5" data-depth="0.05" src="./assets/backgrounds/after-snow.webp" alt="" />
+      </div>
+      <div class="scene__aurora"></div>
+      <div class="scene__fog scene__fog--back"></div>
+      <img class="scene-asset scene-asset--tower" id="sapporo-tower" src="./assets/foreground/sapporo-tower.webp" alt="" />
+      <img class="scene-asset scene-asset--forest" id="forest" src="./assets/foreground/snow-forest.webp" alt="" />
+      <img class="scene-asset scene-asset--birch" id="birch" src="./assets/foreground/birch-forest.webp" alt="" />
+      <img class="scene-asset scene-asset--odori" id="odori" src="./assets/foreground/odori-promenade.webp" alt="" />
+      <img class="scene-asset scene-asset--lanterns" id="lanterns" src="./assets/foreground/snow-lanterns.webp" alt="" />
+      <div class="scene__fog scene__fog--front"></div>
+      <img class="scene-asset scene-asset--sakura" id="sakura" src="./assets/foreground/sakura-branch.webp" alt="" />
+      <img class="scene-asset scene-asset--petals" id="petals" src="./assets/particles/snow-sakura.webp" alt="" />
+      <div class="scene__vignette"></div>
+    </div>
+
+    <header class="site-header">
+      <a class="brand" href="#chapter-00" aria-label="Hokkaido, return to the beginning">HOKKAIDO</a>
+      <nav class="chapter-nav chapter-nav--desktop" aria-label="Journey chapters">
+        <a href="#chapter-01" data-nav="1"><span>01</span>Sapporo</a>
+        <a href="#chapter-02" data-nav="2"><span>02</span>White Silence</a>
+        <a href="#chapter-03" data-nav="3"><span>03</span>Snow Sakura</a>
+        <a href="#chapter-04" data-nav="4"><span>04</span>Northern Light</a>
+        <a href="#chapter-05" data-nav="5"><span>05</span>After Snow</a>
+      </nav>
+      <button class="menu-toggle" id="menu-toggle" type="button" aria-expanded="false" aria-controls="mobile-nav">
+        <span></span><span></span><span class="sr-only">Open chapter menu</span>
+      </button>
+      <nav class="chapter-nav chapter-nav--mobile" id="mobile-nav" aria-label="Mobile journey chapters">
+        <a href="#chapter-00">00 First Snow</a>
+        <a href="#chapter-01">01 Sapporo</a>
+        <a href="#chapter-02">02 White Silence</a>
+        <a href="#chapter-03">03 Snow Sakura</a>
+        <a href="#chapter-04">04 Northern Light</a>
+        <a href="#chapter-05">05 After Snow</a>
+      </nav>
+    </header>
+
+    <aside class="progress-rail" aria-hidden="true">
+      <span class="progress-rail__current" id="current-chapter">00</span>
+      <span class="progress-rail__track"><i id="progress-line"></i></span>
+      <span>05</span>
+    </aside>
+
+    <main id="journey">
+      <section class="chapter chapter--first" id="chapter-00" data-index="0" aria-labelledby="heading-00">
+        <div class="chapter__content">
+          <div class="chapter__meta"><span class="chapter__number">00</span><span>First Snow</span></div>
+          <p class="chapter__jp" lang="ja">初雪</p>
+          <div class="chapter__copy">
+            <h1 id="heading-00">Where winter<br />slows the world.</h1>
+            <p>Enter Hokkaido through snow, silence, light, and distance.</p>
+          </div>
+          <a class="scroll-cue" href="#chapter-01"><i></i>Scroll into winter</a>
+        </div>
+      </section>
+
+      <section class="chapter chapter--sapporo chapter--right" id="chapter-01" data-index="1" aria-labelledby="heading-01">
+        <div class="chapter__content">
+          <div class="chapter__meta"><span class="chapter__number">01</span><span>Sapporo</span></div>
+          <p class="chapter__jp" lang="ja">札幌</p>
+          <div class="chapter__copy"><h2 id="heading-01">A city glowing<br />beneath the snow.</h2></div>
+        </div>
+      </section>
+
+      <section class="chapter chapter--silence" id="chapter-02" data-index="2" aria-labelledby="heading-02">
+        <div class="chapter__content">
+          <div class="chapter__meta"><span class="chapter__number">02</span><span>White Silence</span></div>
+          <p class="chapter__jp" lang="ja">雪原</p>
+          <div class="chapter__copy"><h2 id="heading-02">Where distance<br />becomes silence.</h2></div>
+        </div>
+      </section>
+
+      <section class="chapter chapter--sakura" id="chapter-03" data-index="3" aria-labelledby="heading-03">
+        <div class="chapter__content">
+          <div class="chapter__meta"><span class="chapter__number">03</span><span>Snow Sakura</span></div>
+          <p class="chapter__jp" lang="ja">雪桜</p>
+          <div class="chapter__copy"><h2 id="heading-03">Winter holds<br />the memory<br />of spring.</h2></div>
+        </div>
+      </section>
+
+      <section class="chapter chapter--north chapter--right" id="chapter-04" data-index="4" aria-labelledby="heading-04">
+        <div class="chapter__content">
+          <div class="chapter__meta"><span class="chapter__number">04</span><span>Northern Light</span></div>
+          <p class="chapter__jp" lang="ja">北の光</p>
+          <div class="chapter__copy"><h2 id="heading-04">Light travels<br />differently in<br />the north.</h2></div>
+        </div>
+      </section>
+
+      <section class="chapter chapter--after" id="chapter-05" data-index="5" aria-labelledby="heading-05">
+        <div class="chapter__content">
+          <div class="chapter__meta"><span class="chapter__number">05</span><span>After Snow</span></div>
+          <p class="chapter__jp" lang="ja">雪のあと</p>
+          <div class="chapter__copy">
+            <h2 id="heading-05">The snow<br />remembers every step.</h2>
+            <p>Return whenever the world becomes too loud.</p>
+            <button class="restart" id="restart" type="button">Begin the journey again</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="cursor cursor--ring" id="cursor-ring"></div>
+    <div class="cursor cursor--dot" id="cursor-dot"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
