@@ -114,7 +114,7 @@ button { font: inherit; }
 .scene__canvas,
 .scene__plates,
 .scene-plate,
-.scene__aurora,
+.scene__snow-veil,
 .scene__fog,
 .scene__vignette {
   position: absolute;
@@ -123,7 +123,7 @@ button { font: inherit; }
   height: 100%;
 }
 
-.scene__canvas { z-index: 4; }
+.scene__canvas { z-index: 13; }
 .scene__plates { z-index: 1; }
 
 .scene-plate {
@@ -133,19 +133,12 @@ button { font: inherit; }
   will-change: transform, opacity;
 }
 
-.scene-plate--soft { mix-blend-mode: screen; filter: saturate(.7) brightness(.48); }
 .scene-plate--white { filter: saturate(.45) brightness(1.08) contrast(.9); }
-.scene-plate--dawn { filter: saturate(.75) brightness(.9); }
 
-.scene__aurora {
-  z-index: 3;
+.scene__snow-veil {
+  z-index: 14;
   opacity: 0;
-  background:
-    radial-gradient(ellipse at 52% 20%, rgba(111, 170, 164, .25), transparent 30%),
-    radial-gradient(ellipse at 68% 25%, rgba(148, 117, 158, .15), transparent 24%);
-  filter: blur(42px);
-  mix-blend-mode: screen;
-  transition: opacity .4s linear;
+  background: radial-gradient(ellipse at 50% 65%, #c6dceb, transparent 76%);
 }
 
 .scene__fog { z-index: 2; background: linear-gradient(90deg, rgba(2,7,13,.76), transparent 40%, rgba(4,12,21,.13)); }
@@ -164,21 +157,20 @@ button { font: inherit; }
 .scene-asset--birch,
 .scene-asset--odori { left: -3vw; bottom: -5vh; width: 106vw; height: 76vh; object-fit: fill; object-position: bottom; }
 .scene-asset--tower {
-  z-index: 5;
-  bottom: -12vh;
-  left: 27vw;
-  width: 46vw;
-  height: 108vh;
+  z-index: 10;
+  top: 3vh;
+  left: 19vw;
+  width: 62vw;
+  height: 100vh;
   object-position: center bottom;
-  transform-origin: 50% 78%;
-  filter: brightness(.66) saturate(.58) contrast(.96) drop-shadow(0 18px 32px rgba(0, 3, 8, .42));
+  transform-origin: 50% 65%;
+  filter: brightness(.84) saturate(.8);
 }
 .scene-asset--forest { z-index: 7; }
 .scene-asset--birch { z-index: 7; height: 100vh; }
 .scene-asset--odori { z-index: 7; height: 70vh; }
-.scene-asset--lanterns { z-index: 9; right: -4vw; bottom: -8vh; width: 56vw; height: 72vh; object-position: bottom right; filter: brightness(.82) saturate(.78); }
-.scene-asset--sakura { z-index: 11; right: -12vw; bottom: -22vh; width: 74vw; height: 95vh; object-position: bottom right; filter: saturate(.72) brightness(.82); }
-.scene-asset--petals { z-index: 12; inset: -8vh -4vw auto auto; width: 108vw; height: 112vh; object-fit: cover; filter: saturate(.62) brightness(.9); }
+.scene-asset--torii { z-index: 11; left: 9vw; top: 2vh; width: 82vw; height: 100vh; object-fit: contain; transform-origin: 50% 58%; filter: brightness(.8) saturate(.75); }
+.scene-asset--forest, .scene-asset--birch, .scene-asset--odori { transform-origin: 50% 62%; }
 
 .site-header {
   position: fixed;
@@ -231,6 +223,8 @@ button { font: inherit; }
 
 main { position: relative; z-index: 30; }
 .chapter { position: relative; min-height: 0; }
+.chapter:not(:first-child) { scroll-margin-top: -16vh; }
+#chapter-02, #chapter-04 { scroll-margin-top: -52vh; }
 #chapter-00 { height: 120vh; }
 #chapter-01, #chapter-02 { height: 160vh; }
 #chapter-03 { height: 136vh; }
@@ -238,16 +232,17 @@ main { position: relative; z-index: 30; }
 #chapter-05 { height: 196vh; }
 
 .chapter__content {
-  position: sticky;
-  top: 0;
+  position: fixed;
+  inset: 0;
   height: 100vh;
   padding: 8.8rem clamp(6.8rem, 12vw, 14rem) 4.5rem;
-  opacity: .15;
-  transform: translateY(2.5rem);
-  transition: opacity .9s var(--ease), transform 1.1s var(--ease);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  will-change: opacity, transform;
 }
 
-.chapter__content.is-visible { opacity: 1; transform: translateY(0); }
+.chapter__content a, .chapter__content button { pointer-events: auto; }
 
 .chapter__meta {
   display: flex;
@@ -270,7 +265,7 @@ main { position: relative; z-index: 30; }
 .chapter__jp {
   position: absolute;
   top: 36%;
-  left: clamp(7rem, 9vw, 11rem);
+  right: 4vw;
   margin: 0;
   writing-mode: vertical-rl;
   color: rgba(243,246,248,.86);
@@ -287,7 +282,8 @@ main { position: relative; z-index: 30; }
 
 .chapter--sapporo .chapter__content { padding-top: 7.5rem; }
 .chapter--silence .chapter__copy { margin-top: 28vh; }
-.chapter--sakura .chapter__copy { max-width: 44vw; }
+.chapter--shrine .chapter__copy { max-width: 44vw; }
+.chapter--shrine .chapter__copy h2 { font-size: clamp(3.8rem, 6vw, 7rem); }
 .chapter--north .chapter__copy { margin-top: 9vh; }
 .chapter--after .chapter__content { color: #f6f8fa; }
 .chapter--after .chapter__copy { margin-top: 9vh; max-width: 75vw; }
@@ -375,10 +371,11 @@ main { position: relative; z-index: 30; }
   .chapter__copy,
   .chapter--right .chapter__copy,
   .chapter--after .chapter__copy,
-  .chapter--sakura .chapter__copy { width: auto; max-width: 90vw; margin-top: 4.5rem; }
+  .chapter--shrine .chapter__copy { width: auto; max-width: 90vw; margin-top: 4.5rem; }
   .chapter__copy h1,
   .chapter__copy h2,
-  .chapter--right .chapter__copy h2 { max-width: 10ch; font-size: clamp(3.35rem, 14vw, 5.6rem); line-height: .9; }
+  .chapter--right .chapter__copy h2,
+  .chapter--shrine .chapter__copy h2 { max-width: 10ch; font-size: clamp(3.35rem, 14vw, 5.6rem); line-height: .9; }
   .chapter__copy p { max-width: 82vw; margin-top: 1.5rem; font-size: .72rem; }
   .chapter__jp,
   .chapter--right .chapter__jp { top: 20%; right: 1.5rem; left: auto; font-size: 1.28rem; }
@@ -386,17 +383,15 @@ main { position: relative; z-index: 30; }
   .scene-asset--forest,
   .scene-asset--birch,
   .scene-asset--odori { left: -28vw; width: 156vw; height: 54vh; }
-  .scene-asset--tower { bottom: -7vh; left: -2.5vw; width: 105vw; height: 86vh; filter: brightness(.58) saturate(.52); }
+  .scene-asset--tower { top: 6vh; left: -10vw; width: 170vw; height: 94vh; }
   .scene-asset--birch { height: 76vh; }
-  .scene-asset--lanterns { display: none; }
-  .scene-asset--sakura { right: -43vw; bottom: -10vh; width: 121vw; height: 72vh; }
-  .scene-asset--petals { width: 140vw; height: 105vh; }
+  .scene-asset--torii { left: -36vw; top: 8vh; width: 172vw; height: 84vh; }
   .scene__vignette { box-shadow: inset 0 0 28vw 8vw rgba(0,4,9,.72); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
-  .scene__canvas, .scene-asset--petals { display: none; }
+  .scene__canvas, .scene__snow-veil { display: none; }
   .chapter__content { opacity: 1; transform: none; }
 }

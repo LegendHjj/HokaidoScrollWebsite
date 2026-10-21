@@ -1,6 +1,6 @@
 import './styles.css';
 import { createExperience } from './experience.js';
-import { clamp01, getChapterState, getChapterVisibility, getSapporoTowerMotion } from './scene-state.js';
+import { CHAPTER_STARTS, clamp01, getChapterState, getChapterVisibility, getSapporoTowerMotion, getToriiMotion, smoothRange } from './scene-state.js';
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const loader = document.querySelector('#loader');
@@ -50,10 +50,8 @@ const sapporoTower = document.querySelector('#sapporo-tower');
 const forest = document.querySelector('#forest');
 const birch = document.querySelector('#birch');
 const odori = document.querySelector('#odori');
-const lanterns = document.querySelector('#lanterns');
-const sakura = document.querySelector('#sakura');
-const petals = document.querySelector('#petals');
-const aurora = document.querySelector('.scene__aurora');
+const torii = document.querySelector('#torii');
+const snowVeil = document.querySelector('.scene__snow-veil');
 const cursorRing = document.querySelector('#cursor-ring');
 const cursorDot = document.querySelector('#cursor-dot');
 const menuToggle = document.querySelector('#menu-toggle');
@@ -71,11 +69,6 @@ const readScroll = () => {
   targetProgress = clamp01(range ? window.scrollY / range : 0);
 };
 
-const observer = new IntersectionObserver((entries) => {
-  entries.forEach((entry) => entry.target.querySelector('.chapter__content')?.classList.toggle('is-visible', entry.isIntersecting));
-}, { threshold: .3 });
-chapters.forEach((chapter) => observer.observe(chapter));
-
 window.addEventListener('scroll', readScroll, { passive: true });
 window.addEventListener('resize', () => { readScroll(); experience?.resize(); }, { passive: true });
 window.addEventListener('pointermove', (event) => {
@@ -92,7 +85,10 @@ document.querySelectorAll('a, button').forEach((element) => {
 });
 
 document.addEventListener('visibilitychange', () => { pageVisible = !document.hidden; });
-document.querySelector('#restart').addEventListener('click', () => window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' }));
+document.querySelector('#restart').addEventListener('click', () => {
+  history.replaceState(null, '', '#chapter-00');
+  window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
+});
 
 menuToggle.addEventListener('click', () => {
   const open = menuToggle.getAttribute('aria-expanded') !== 'true';
@@ -103,42 +99,70 @@ menuToggle.addEventListener('click', () => {
 
 mobileNav.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => {
   menuToggle.setAttribute('aria-expanded', 'false');
+  menuToggle.querySelector('.sr-only').textContent = 'Open chapter menu';
   mobileNav.classList.remove('is-open');
 }));
 
+let previousTime = 0;
 const animate = (time) => {
-  progress += (targetProgress - progress) * (reducedMotion ? 1 : .065);
+  const elapsed = previousTime ? Math.min(time - previousTime, 64) : 16.67;
+  previousTime = time;
+  progress += (targetProgress - progress) * (reducedMotion ? 1 : 1 - Math.exp(-elapsed / 120));
   const state = getChapterState(progress);
   const weights = Array.from({ length: 6 }, (_, index) => getChapterVisibility(progress, index));
-  const depthY = (progress - .5) * 18;
+  const lookX = reducedMotion ? 0 : pointerX;
+  const lookY = reducedMotion ? 0 : pointerY;
 
   progressLine.style.transform = `scaleY(${progress})`;
   currentChapter.textContent = String(state.index).padStart(2, '0');
   navLinks.forEach((link) => link.classList.toggle('is-active', Number(link.dataset.nav) === state.index));
 
+  chapters.forEach((chapter, index) => {
+    const start = CHAPTER_STARTS[index];
+    const end = CHAPTER_STARTS[index + 1];
+    const textStart = start + (index === 2 || index === 4 ? .05 : 0);
+    const opacity = (index === 0 ? 1 : smoothRange(progress, textStart, textStart + .018)) *
+      (index === 5 ? 1 : 1 - smoothRange(progress, end - .09, end - .035));
+    const content = chapter.querySelector('.chapter__content');
+    content.style.opacity = reducedMotion ? Number(state.index === index) : opacity;
+    content.style.transform = reducedMotion ? 'none' : `translate3d(0,${(1 - opacity) * -22}px,0)`;
+    chapter.inert = state.index !== index || (!reducedMotion && opacity < .1);
+    content.style.visibility = state.index === index || opacity > .01 ? 'visible' : 'hidden';
+  });
+
   plates.forEach((plate) => {
     const depth = Number(plate.dataset.depth);
     const strength = Number(plate.dataset.strength || 1);
-    plate.style.opacity = weights[Number(plate.dataset.chapter)] * strength;
-    plate.style.transform = `translate3d(${pointerX * depth * 34}px,${pointerY * depth * 22 + depthY * depth}px,0) scale(${1.045 + depth * .1})`;
+    const index = Number(plate.dataset.chapter);
+    const travel = smoothRange(progress, CHAPTER_STARTS[index] - .045, index === 4 ? 1 : CHAPTER_STARTS[index + 1] + .035);
+    // The incoming plate covers an opaque outgoing plate, avoiding a black dip.
+    const reveal = index === 0 ? 1 : smoothRange(progress, CHAPTER_STARTS[index] - .035, CHAPTER_STARTS[index] + .015);
+    const retire = index === 4 ? 1 : 1 - smoothRange(progress, CHAPTER_STARTS[index + 1] + .015, CHAPTER_STARTS[index + 1] + .025);
+    plate.style.opacity = reveal * retire * strength;
+    plate.style.transform = reducedMotion ? 'none' : `translate3d(${lookX * depth * 34}px,${lookY * depth * 22 - travel * 12}px,0) scale(${1.035 + travel * .24})`;
+    if (index === 4) plate.style.filter = `saturate(.8) brightness(${.82 + smoothRange(progress, .85, 1) * .43})`;
   });
 
   const towerMotion = getSapporoTowerMotion(reducedMotion ? 0.25 : progress);
-  sapporoTower.style.opacity = weights[1] * .88;
-  sapporoTower.style.transform = `translate3d(calc(${towerMotion.x}vw + ${pointerX * 10}px),calc(${towerMotion.y}vh + ${pointerY * 6}px),0) scale(${towerMotion.scale})`;
-  odori.style.opacity = weights[1] * .84;
-  odori.style.transform = `translate3d(${pointerX * 22}px,${pointerY * 10}px,0) scale(1.04)`;
-  lanterns.style.opacity = weights[1] * .48;
-  lanterns.style.transform = `translate3d(${pointerX * 31}px,${pointerY * 18}px,0) scale(1.05)`;
-  forest.style.opacity = weights[2] * .88;
-  forest.style.transform = `translate3d(${pointerX * 26}px,${pointerY * 16 + (state.index === 2 ? state.localProgress * 12 : 0)}px,0) scale(1.06)`;
-  birch.style.opacity = Math.max(weights[2] * .72, weights[3] * .2);
-  birch.style.transform = `translate3d(${pointerX * 36}px,${pointerY * 19}px,0) scale(1.08)`;
-  sakura.style.opacity = weights[3] * .94;
-  sakura.style.transform = `translate3d(${pointerX * 42 + (1 - weights[3]) * 60}px,${pointerY * 24}px,0) scale(1.03)`;
-  petals.style.opacity = weights[3] * .24;
-  petals.style.transform = `translate3d(${pointerX * 50 + state.localProgress * 22}px,${pointerY * 25 - state.localProgress * 12}px,0) rotate(${state.localProgress * 1.5}deg)`;
-  aurora.style.opacity = weights[4] * .46;
+  sapporoTower.style.opacity = reducedMotion ? weights[1] : towerMotion.opacity;
+  sapporoTower.style.transform = `translate3d(calc(${towerMotion.x}vw + ${lookX * 10}px),calc(${towerMotion.y}vh + ${lookY * 6}px),0) scale(${towerMotion.scale})`;
+  const cityPassage = reducedMotion ? 0 : smoothRange(progress, .22, .375);
+  const cityVisibility = smoothRange(progress, .1, .16) * (1 - smoothRange(progress, .33, .385));
+  odori.style.opacity = cityVisibility * .8;
+  odori.style.transform = `translate3d(${lookX * 22}px,${cityPassage * 46}vh,0) scale(${1.04 + cityPassage * 1.7})`;
+  const forestTravel = reducedMotion ? 0 : smoothRange(progress, .35, .59);
+  const forestVisibility = smoothRange(progress, .31, .39) * (1 - smoothRange(progress, .57, .62));
+  forest.style.opacity = forestVisibility * .86;
+  forest.style.transform = `translate3d(${lookX * 26}px,${forestTravel * 20}vh,0) scale(${1.02 + forestTravel * 1.5})`;
+  const finalTrees = smoothRange(progress, .775, .825) * (1 - smoothRange(progress, .925, .975));
+  const birchTravel = progress < .7 ? forestTravel : reducedMotion ? 0 : smoothRange(progress, .8, .97);
+  birch.style.opacity = Math.max(forestVisibility, finalTrees) * .68;
+  birch.style.transform = `translate3d(${lookX * 36}px,${birchTravel * 26}vh,0) scale(${1.08 + birchTravel * 2.1})`;
+  const gateMotion = getToriiMotion(reducedMotion ? .59 : progress);
+  torii.style.opacity = reducedMotion ? weights[3] : gateMotion.opacity;
+  torii.style.transform = `translate3d(calc(${gateMotion.x}vw + ${lookX * 16}px),calc(${gateMotion.y}vh + ${lookY * 8}px),0) scale(${gateMotion.scale})`;
+  const gust = smoothRange(progress, .305, .35) * (1 - smoothRange(progress, .35, .415));
+  snowVeil.style.opacity = reducedMotion ? 0 : gust * .38;
 
   if (pageVisible) experience?.update(progress, time, pointerX * 2, pointerY * -2, pointerActive);
   requestAnimationFrame(animate);

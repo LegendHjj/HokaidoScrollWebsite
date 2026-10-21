@@ -5,6 +5,7 @@ import {
   getChapterState,
   getChapterVisibility,
   getSapporoTowerMotion,
+  getToriiMotion,
   interpolateKeyframes,
 } from '../src/scene-state.js';
 import { consumeTrailDistance, projectPointerToPlane } from '../src/experience.js';
@@ -54,9 +55,24 @@ test('consumeTrailDistance emits by movement and preserves unused distance', () 
   assert.deepEqual(consumeTrailDistance(2, 0, 0.05, 12), { count: 12, remainder: 0 });
 });
 
-test('getSapporoTowerMotion eases the tower forward through its chapter', () => {
-  assert.deepEqual(getSapporoTowerMotion(0.15), { scale: 0.84, x: -1, y: 5 });
-  assert.deepEqual(getSapporoTowerMotion(0.25), { scale: 0.96, x: 0, y: 0.5 });
-  assert.deepEqual(getSapporoTowerMotion(0.35), { scale: 1.08, x: 1, y: -4 });
-  assert.deepEqual(getSapporoTowerMotion(1), { scale: 1.08, x: 1, y: -4 });
+test('landmarks carry across chapter boundaries and retreat identically on reverse scroll', () => {
+  for (const [motion, arrival, boundary, exit] of [
+    [getSapporoTowerMotion, .2, .35, .41],
+    [getToriiMotion, .59, .72, .8],
+  ]) {
+    const start = motion(arrival);
+    const crossing = motion(boundary);
+    assert.equal(start.opacity, 1);
+    assert.equal(crossing.opacity, 1, 'landmark must survive its chapter boundary');
+    assert.ok(crossing.scale > start.scale * 2, 'crossing must be a substantial forward movement');
+    assert.equal(motion(exit).opacity, 0);
+    assert.deepEqual(motion(arrival), start, 'reverse scroll is deterministic');
+    assert.equal(motion(0).opacity, 0);
+    assert.ok(Math.abs(motion(boundary + .0001).scale - crossing.scale) < .05);
+    for (let i = 0; i <= 100; i++) {
+      const frame = motion(i / 100);
+      assert.ok(Object.values(frame).every(Number.isFinite));
+      assert.ok(frame.opacity >= 0 && frame.opacity <= 1);
+    }
+  }
 });

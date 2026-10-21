@@ -34,12 +34,30 @@ export function getChapterVisibility(progress, index, fade = 0.045) {
 }
 
 export function getSapporoTowerMotion(progress) {
-  const local = clamp01((clamp01(progress) - 0.15) / 0.2);
-  const eased = local * local * (3 - 2 * local);
+  const arrival = smoothRange(progress, 0.08, 0.19);
+  const passage = smoothRange(progress, 0.245, 0.395);
+  const scale = (0.38 + arrival * 0.62) / (1 - passage * 0.94);
   return {
-    scale: Number((0.84 + eased * 0.24).toFixed(4)),
-    x: Number((-1 + eased * 2).toFixed(4)),
-    y: Number((5 - eased * 9).toFixed(4)),
+    scale,
+    x: -16 - passage * scale * 10,
+    y: -10 * passage,
+    opacity: smoothRange(progress, 0.065, 0.14) * (1 - smoothRange(progress, 0.375, 0.405)),
+  };
+}
+
+export function smoothRange(progress, start, end) {
+  const value = clamp01((clamp01(progress) - start) / (end - start));
+  return value * value * (3 - 2 * value);
+}
+
+export function getToriiMotion(progress) {
+  const arrival = smoothRange(progress, 0.46, 0.57);
+  const passage = smoothRange(progress, 0.635, 0.775);
+  return {
+    scale: (0.42 + arrival * 0.52) / (1 - passage * 0.88),
+    x: 17 * (1 - passage),
+    y: 3 - passage * 8,
+    opacity: smoothRange(progress, 0.465, 0.535) * (1 - smoothRange(progress, 0.765, 0.79)),
   };
 }
 

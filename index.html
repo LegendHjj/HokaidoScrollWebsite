@@ -28,24 +28,20 @@
     <div class="scene" id="scene" aria-hidden="true">
       <canvas class="scene__canvas" id="webgl"></canvas>
       <div class="scene__plates">
-        <img class="scene-plate" data-chapter="0" data-depth="0.18" src="./assets/backgrounds/first-snow.webp" alt="" />
-        <img class="scene-plate" data-chapter="1" data-depth="0.14" src="./assets/backgrounds/sapporo-park-clean.webp" alt="" />
-        <img class="scene-plate scene-plate--soft" data-chapter="1" data-depth="0.08" data-strength="0.34" src="./assets/backgrounds/sapporo-skyline-clean.webp" alt="" />
-        <img class="scene-plate scene-plate--white" data-chapter="2" data-depth="0.12" src="./assets/backgrounds/first-snow.webp" alt="" />
-        <img class="scene-plate" data-chapter="3" data-depth="0.11" src="./assets/backgrounds/northern-light.webp" alt="" />
-        <img class="scene-plate" data-chapter="4" data-depth="0.08" src="./assets/backgrounds/northern-light-v2.webp" alt="" />
-        <img class="scene-plate scene-plate--dawn" data-chapter="5" data-depth="0.05" src="./assets/backgrounds/after-snow.webp" alt="" />
+        <img class="scene-plate" data-chapter="0" data-depth="0.18" src="./assets/backgrounds/yotei-winter.webp" alt="" />
+        <img class="scene-plate" data-chapter="1" data-depth="0.14" src="./assets/backgrounds/odori-winter.webp" alt="" />
+        <img class="scene-plate scene-plate--white" data-chapter="2" data-depth="0.12" src="./assets/backgrounds/yotei-winter.webp" alt="" />
+        <img class="scene-plate" data-chapter="3" data-depth="0.11" src="./assets/backgrounds/maruyama-winter.webp" alt="" />
+        <img class="scene-plate" data-chapter="4" data-depth="0.08" src="./assets/backgrounds/yotei-winter.webp" alt="" />
       </div>
-      <div class="scene__aurora"></div>
+      <div class="scene__snow-veil"></div>
       <div class="scene__fog scene__fog--back"></div>
-      <img class="scene-asset scene-asset--tower" id="sapporo-tower" src="./assets/foreground/sapporo-tower.webp" alt="" />
+      <img class="scene-asset scene-asset--tower" id="sapporo-tower" src="./assets/foreground/sapporo-tv-tower-v2.webp" alt="" />
       <img class="scene-asset scene-asset--forest" id="forest" src="./assets/foreground/snow-forest.webp" alt="" />
       <img class="scene-asset scene-asset--birch" id="birch" src="./assets/foreground/birch-forest.webp" alt="" />
       <img class="scene-asset scene-asset--odori" id="odori" src="./assets/foreground/odori-promenade.webp" alt="" />
-      <img class="scene-asset scene-asset--lanterns" id="lanterns" src="./assets/foreground/snow-lanterns.webp" alt="" />
       <div class="scene__fog scene__fog--front"></div>
-      <img class="scene-asset scene-asset--sakura" id="sakura" src="./assets/foreground/sakura-branch.webp" alt="" />
-      <img class="scene-asset scene-asset--petals" id="petals" src="./assets/particles/snow-sakura.webp" alt="" />
+      <img class="scene-asset scene-asset--torii" id="torii" src="./assets/foreground/hokkaido-torii.webp" alt="" />
       <div class="scene__vignette"></div>
     </div>
 
@@ -54,7 +50,7 @@
       <nav class="chapter-nav chapter-nav--desktop" aria-label="Journey chapters">
         <a href="#chapter-01" data-nav="1"><span>01</span>Sapporo</a>
         <a href="#chapter-02" data-nav="2"><span>02</span>White Silence</a>
-        <a href="#chapter-03" data-nav="3"><span>03</span>Snow Sakura</a>
+        <a href="#chapter-03" data-nav="3"><span>03</span>Winter Shrine</a>
         <a href="#chapter-04" data-nav="4"><span>04</span>Northern Light</a>
         <a href="#chapter-05" data-nav="5"><span>05</span>After Snow</a>
       </nav>
@@ -65,7 +61,7 @@
         <a href="#chapter-00">00 First Snow</a>
         <a href="#chapter-01">01 Sapporo</a>
         <a href="#chapter-02">02 White Silence</a>
-        <a href="#chapter-03">03 Snow Sakura</a>
+        <a href="#chapter-03">03 Winter Shrine</a>
         <a href="#chapter-04">04 Northern Light</a>
         <a href="#chapter-05">05 After Snow</a>
       </nav>
@@ -94,7 +90,7 @@
         <div class="chapter__content">
           <div class="chapter__meta"><span class="chapter__number">01</span><span>Sapporo</span></div>
           <p class="chapter__jp" lang="ja">札幌</p>
-          <div class="chapter__copy"><h2 id="heading-01">A city glowing<br />beneath the snow.</h2></div>
+          <div class="chapter__copy"><h2 id="heading-01">A city glowing<br />beneath the snow.</h2><p>Odori Park · Sapporo TV Tower</p></div>
         </div>
       </section>
 
@@ -102,15 +98,15 @@
         <div class="chapter__content">
           <div class="chapter__meta"><span class="chapter__number">02</span><span>White Silence</span></div>
           <p class="chapter__jp" lang="ja">雪原</p>
-          <div class="chapter__copy"><h2 id="heading-02">Where distance<br />becomes silence.</h2></div>
+          <div class="chapter__copy"><h2 id="heading-02">Where distance<br />becomes silence.</h2><p>Mount Yōtei · Hokkaido’s winter horizon</p></div>
         </div>
       </section>
 
-      <section class="chapter chapter--sakura" id="chapter-03" data-index="3" aria-labelledby="heading-03">
+      <section class="chapter chapter--shrine" id="chapter-03" data-index="3" aria-labelledby="heading-03">
         <div class="chapter__content">
-          <div class="chapter__meta"><span class="chapter__number">03</span><span>Snow Sakura</span></div>
-          <p class="chapter__jp" lang="ja">雪桜</p>
-          <div class="chapter__copy"><h2 id="heading-03">Winter holds<br />the memory<br />of spring.</h2></div>
+          <div class="chapter__meta"><span class="chapter__number">03</span><span>Winter Shrine</span></div>
+          <p class="chapter__jp" lang="ja">冬の杜</p>
+          <div class="chapter__copy"><h2 id="heading-03">Through the gate.<br />Into the quiet.</h2><p>A winter reverie in Maruyama forest.</p></div>
         </div>
       </section>
 
