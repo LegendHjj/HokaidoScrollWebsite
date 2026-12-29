@@ -2,137 +2,161 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#030810" />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='16' fill='%23030810'/%3E%3Cpath d='M16 6v20M7.34 11l17.32 10M7.34 21l17.32-10' stroke='%23f3f6f8' stroke-width='1.5'/%3E%3C/svg%3E" />
-    <meta
-      name="description"
-      content="A cinematic journey through the snow, silence, and northern light of Hokkaido."
-    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#162f5d" />
+    <meta name="description" content="A journey through Hokkaido in winter, from the lights of Sapporo to the quiet slopes of Mount Yōtei." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%2313284c'/%3E%3Cpath d='M16 4v24M5.6 10l20.8 12M5.6 22l20.8-12' stroke='white' stroke-width='1.5'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/src/styles.css" />
     <title>Hokkaido — A Journey Through Winter</title>
   </head>
   <body>
-    <a class="skip-link" href="#chapter-00">Skip to the journey</a>
-
-    <div class="loader" id="loader" role="status" aria-live="polite">
-      <div class="loader__snow" aria-hidden="true"></div>
-      <div class="loader__content">
-        <p class="loader__jp" lang="ja">北海道</p>
-        <p class="loader__name">HOKKAIDO</p>
-        <p class="loader__status">Raising the winter landscape</p>
-        <div class="loader__line"><span id="loader-line"></span></div>
-        <p class="loader__percent"><span id="loader-percent">0</span>%</p>
-      </div>
-    </div>
-
-    <div class="scene" id="scene" aria-hidden="true">
-      <canvas class="scene__canvas" id="webgl"></canvas>
-      <div class="scene__plates">
-        <img class="scene-plate" data-chapter="0" data-depth="0.18" src="./assets/backgrounds/yotei-winter.webp" alt="" />
-        <img class="scene-plate" data-chapter="1" data-depth="0.14" src="./assets/backgrounds/odori-winter.webp" alt="" />
-        <img class="scene-plate scene-plate--white" data-chapter="2" data-depth="0.12" src="./assets/backgrounds/yotei-winter.webp" alt="" />
-        <img class="scene-plate" data-chapter="3" data-depth="0.11" src="./assets/backgrounds/maruyama-winter.webp" alt="" />
-        <img class="scene-plate" data-chapter="4" data-depth="0.08" src="./assets/backgrounds/yotei-winter.webp" alt="" />
-      </div>
-      <div class="scene__snow-veil"></div>
-      <div class="scene__fog scene__fog--back"></div>
-      <img class="scene-asset scene-asset--tower" id="sapporo-tower" src="./assets/foreground/sapporo-tv-tower-v2.webp" alt="" />
-      <img class="scene-asset scene-asset--forest" id="forest" src="./assets/foreground/snow-forest.webp" alt="" />
-      <img class="scene-asset scene-asset--birch" id="birch" src="./assets/foreground/birch-forest.webp" alt="" />
-      <img class="scene-asset scene-asset--odori" id="odori" src="./assets/foreground/odori-promenade.webp" alt="" />
-      <div class="scene__fog scene__fog--front"></div>
-      <img class="scene-asset scene-asset--torii" id="torii" src="./assets/foreground/hokkaido-torii.webp" alt="" />
-      <div class="scene__vignette"></div>
-    </div>
+    <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <path id="crystal" d="M0 0V-22M-5-16l5 5 5-5" />
+        <path id="arrow" d="M3 12h18M14 5l7 7-7 7" />
+      </defs>
+    </svg>
 
     <header class="site-header">
-      <a class="brand" href="#chapter-00" aria-label="Hokkaido, return to the beginning">HOKKAIDO</a>
-      <nav class="chapter-nav chapter-nav--desktop" aria-label="Journey chapters">
-        <a href="#chapter-01" data-nav="1"><span>01</span>Sapporo</a>
-        <a href="#chapter-02" data-nav="2"><span>02</span>White Silence</a>
-        <a href="#chapter-03" data-nav="3"><span>03</span>Winter Shrine</a>
-        <a href="#chapter-04" data-nav="4"><span>04</span>Northern Light</a>
-        <a href="#chapter-05" data-nav="5"><span>05</span>After Snow</a>
-      </nav>
-      <button class="menu-toggle" id="menu-toggle" type="button" aria-expanded="false" aria-controls="mobile-nav">
-        <span></span><span></span><span class="sr-only">Open chapter menu</span>
+      <a class="brand" href="#chapter-00" aria-label="Hokkaido, return to the beginning">
+        <svg viewBox="-24 -24 48 48" aria-hidden="true">
+          <use href="#crystal" /><use href="#crystal" transform="rotate(60)" />
+          <use href="#crystal" transform="rotate(120)" /><use href="#crystal" transform="rotate(180)" />
+          <use href="#crystal" transform="rotate(240)" /><use href="#crystal" transform="rotate(300)" />
+        </svg>
+        Hokkaido
+      </a>
+      <button id="sound" type="button" aria-label="Ambient sound" aria-pressed="false">
+        <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+        <span>Sound <span id="sound-state">off</span></span>
       </button>
-      <nav class="chapter-nav chapter-nav--mobile" id="mobile-nav" aria-label="Mobile journey chapters">
-        <a href="#chapter-00">00 First Snow</a>
-        <a href="#chapter-01">01 Sapporo</a>
-        <a href="#chapter-02">02 White Silence</a>
-        <a href="#chapter-03">03 Winter Shrine</a>
-        <a href="#chapter-04">04 Northern Light</a>
-        <a href="#chapter-05">05 After Snow</a>
-      </nav>
+      <button type="button" id="menu-toggle" aria-haspopup="dialog" aria-controls="chapters">
+        Chapters <span class="menu-icon" aria-hidden="true"></span>
+      </button>
     </header>
 
-    <aside class="progress-rail" aria-hidden="true">
-      <span class="progress-rail__current" id="current-chapter">00</span>
-      <span class="progress-rail__track"><i id="progress-line"></i></span>
-      <span>05</span>
-    </aside>
-
-    <main id="journey">
-      <section class="chapter chapter--first" id="chapter-00" data-index="0" aria-labelledby="heading-00">
-        <div class="chapter__content">
-          <div class="chapter__meta"><span class="chapter__number">00</span><span>First Snow</span></div>
-          <p class="chapter__jp" lang="ja">初雪</p>
-          <div class="chapter__copy">
-            <h1 id="heading-00">Where winter<br />slows the world.</h1>
-            <p>Enter Hokkaido through snow, silence, light, and distance.</p>
+    <div class="scene" aria-hidden="true">
+      <div class="reveal">
+        <div class="frame">
+          <div class="rail-camera">
+            <div class="tracks">
+              <picture>
+                <source media="(max-aspect-ratio: 4/5)" srcset="./assets/backgrounds/winter-bridge-portrait.webp" />
+                <img fetchpriority="high" src="./assets/backgrounds/winter-bridge.webp" alt="" />
+              </picture>
+              <picture id="train">
+                <source media="(max-aspect-ratio: 4/5)" srcset="./assets/backgrounds/winter-rail-portrait.webp" />
+                <img fetchpriority="high" src="./assets/backgrounds/winter-rail.webp" alt="" />
+              </picture>
+            </div>
           </div>
-          <a class="scroll-cue" href="#chapter-01"><i></i>Scroll into winter</a>
         </div>
-      </section>
-
-      <section class="chapter chapter--sapporo chapter--right" id="chapter-01" data-index="1" aria-labelledby="heading-01">
-        <div class="chapter__content">
-          <div class="chapter__meta"><span class="chapter__number">01</span><span>Sapporo</span></div>
-          <p class="chapter__jp" lang="ja">札幌</p>
-          <div class="chapter__copy"><h2 id="heading-01">A city glowing<br />beneath the snow.</h2><p>Odori Park · Sapporo TV Tower</p></div>
-        </div>
-      </section>
-
-      <section class="chapter chapter--silence" id="chapter-02" data-index="2" aria-labelledby="heading-02">
-        <div class="chapter__content">
-          <div class="chapter__meta"><span class="chapter__number">02</span><span>White Silence</span></div>
-          <p class="chapter__jp" lang="ja">雪原</p>
-          <div class="chapter__copy"><h2 id="heading-02">Where distance<br />becomes silence.</h2><p>Mount Yōtei · Hokkaido’s winter horizon</p></div>
-        </div>
-      </section>
-
-      <section class="chapter chapter--shrine" id="chapter-03" data-index="3" aria-labelledby="heading-03">
-        <div class="chapter__content">
-          <div class="chapter__meta"><span class="chapter__number">03</span><span>Winter Shrine</span></div>
-          <p class="chapter__jp" lang="ja">冬の杜</p>
-          <div class="chapter__copy"><h2 id="heading-03">Through the gate.<br />Into the quiet.</h2><p>A winter reverie in Maruyama forest.</p></div>
-        </div>
-      </section>
-
-      <section class="chapter chapter--north chapter--right" id="chapter-04" data-index="4" aria-labelledby="heading-04">
-        <div class="chapter__content">
-          <div class="chapter__meta"><span class="chapter__number">04</span><span>Northern Light</span></div>
-          <p class="chapter__jp" lang="ja">北の光</p>
-          <div class="chapter__copy"><h2 id="heading-04">Light travels<br />differently in<br />the north.</h2></div>
-        </div>
-      </section>
-
-      <section class="chapter chapter--after" id="chapter-05" data-index="5" aria-labelledby="heading-05">
-        <div class="chapter__content">
-          <div class="chapter__meta"><span class="chapter__number">05</span><span>After Snow</span></div>
-          <p class="chapter__jp" lang="ja">雪のあと</p>
-          <div class="chapter__copy">
-            <h2 id="heading-05">The snow<br />remembers every step.</h2>
-            <p>Return whenever the world becomes too loud.</p>
-            <button class="restart" id="restart" type="button">Begin the journey again</button>
+      </div>
+      <div class="reveal reveal--sky">
+        <div class="frame">
+          <div class="city-camera">
+            <img class="avenue" src="./assets/backgrounds/odori-winter.webp" alt="" />
+            <div id="tower"><img src="./assets/foreground/sapporo-tv-tower-v2.webp" alt="" /></div>
           </div>
+        </div>
+      </div>
+      <div class="reveal">
+        <div class="frame"><img src="./assets/backgrounds/yotei-winter.webp" alt="" /></div>
+      </div>
+      <div class="reveal">
+        <div class="frame">
+          <img class="shrine-path" src="./assets/backgrounds/maruyama-winter.webp" alt="" />
+          <div id="gate"><img src="./assets/foreground/hokkaido-torii.webp" alt="" /></div>
+        </div>
+      </div>
+      <div class="reveal reveal--sky">
+        <div class="frame"><img src="./assets/backgrounds/northern-light-v2.webp" alt="" /></div>
+      </div>
+      <div class="reveal">
+        <div class="frame"><img src="./assets/backgrounds/after-snow.webp" alt="" /></div>
+      </div>
+      <div class="mist"></div>
+      <img id="forest" src="./assets/foreground/birch-forest.webp" alt="" />
+      <canvas id="webgl"></canvas>
+    </div>
+
+    <main id="journey" aria-label="A journey through winter">
+      <section id="chapter-00" aria-labelledby="heading-00">
+        <div class="story opening">
+          <div class="masthead">
+            <h1 id="heading-00">Hokkaido</h1>
+            <div class="inscription" lang="ja">北海道<span>冬</span></div>
+          </div>
+          <p>A journey through winter</p>
+        </div>
+      </section>
+      <section id="chapter-01" aria-labelledby="heading-01">
+        <div class="story city">
+          <span lang="ja">札幌</span>
+          <h2 id="heading-01">A city glowing<br />beneath the snow.</h2>
+          <p>Odori Park · Sapporo TV Tower</p>
+        </div>
+      </section>
+      <section id="chapter-02" aria-labelledby="heading-02">
+        <div class="story snowfield">
+          <span lang="ja">雪原</span>
+          <h2 id="heading-02">Where distance<br />becomes silence.</h2>
+          <p>Mount Yōtei · Hokkaido’s winter horizon</p>
+        </div>
+      </section>
+      <section id="chapter-03" aria-labelledby="heading-03">
+        <div class="story shrine">
+          <span lang="ja">冬の杜</span>
+          <h2 id="heading-03">Through the gate.<br />Into the quiet.</h2>
+          <p>A winter reverie in Maruyama forest.</p>
+        </div>
+      </section>
+      <section id="chapter-04" aria-labelledby="heading-04">
+        <div class="story north">
+          <span lang="ja">北の光</span>
+          <h2 id="heading-04">Light travels<br />differently in<br />the north.</h2>
+        </div>
+      </section>
+      <section id="chapter-05" aria-labelledby="heading-05">
+        <div class="story closing">
+          <span lang="ja">雪のあと</span>
+          <h2 id="heading-05">The snow<br />remembers every step.</h2>
+          <p>Return whenever the world becomes too loud.</p>
+          <a class="restart" id="restart" href="#chapter-00">Begin the journey again</a>
         </div>
       </section>
     </main>
 
-    <div class="cursor cursor--ring" id="cursor-ring"></div>
-    <div class="cursor cursor--dot" id="cursor-dot"></div>
+    <nav class="rail" aria-label="Jump to a chapter"></nav>
+    <footer class="transport">
+      <div class="caption" aria-live="polite" aria-atomic="true">
+        <span id="number">01</span><span class="total">/ 06</span>
+        <span class="line"><i></i></span><span id="place">First Snow</span>
+      </div>
+      <a class="cue" href="#chapter-01">Scroll to explore
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#arrow" /></svg>
+      </a>
+      <div class="controls">
+        <button type="button" id="prev" aria-label="Previous chapter">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#arrow" /></svg>
+        </button>
+        <button type="button" id="next" aria-label="Next chapter">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#arrow" /></svg>
+        </button>
+      </div>
+    </footer>
+
+    <dialog id="chapters" aria-label="Chapters">
+      <button type="button" id="close" aria-label="Close chapters" autofocus>Close <span class="menu-icon" aria-hidden="true"></span></button>
+      <nav aria-label="All chapters">
+        <a href="#chapter-00"><span>01</span>First Snow</a>
+        <a href="#chapter-01"><span>02</span>Sapporo</a>
+        <a href="#chapter-02"><span>03</span>White Silence</a>
+        <a href="#chapter-03"><span>04</span>Winter Shrine</a>
+        <a href="#chapter-04"><span>05</span>Northern Light</a>
+        <a href="#chapter-05"><span>06</span>After Snow</a>
+      </nav>
+    </dialog>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

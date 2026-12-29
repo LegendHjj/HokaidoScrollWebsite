@@ -1,76 +1,141 @@
-export const CHAPTER_STARTS = [0, 0.15, 0.35, 0.55, 0.72, 0.88, 1];
-const SCROLL_BOUNDARY_TOLERANCE = 0.0005;
+export const LAST = 5;
 
 export function clamp01(value) {
   return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
 }
 
-export function getChapterState(progress) {
-  const value = clamp01(progress);
-  const nextIndex = CHAPTER_STARTS.findIndex(
-    (start, current) => value < CHAPTER_STARTS[current + 1] - SCROLL_BOUNDARY_TOLERANCE,
-  );
-  const index = nextIndex === -1 ? CHAPTER_STARTS.length - 2 : nextIndex;
-  const start = CHAPTER_STARTS[index];
-  const end = CHAPTER_STARTS[index + 1];
-
-  return {
-    index,
-    localProgress: Number(clamp01((value - start) / (end - start)).toFixed(10)),
-  };
+export function smoothRange(value, start, end) {
+  const x = clamp01((value - start) / (end - start));
+  return x * x * (3 - 2 * x);
 }
 
-export function getChapterVisibility(progress, index, fade = 0.045) {
-  const value = clamp01(progress);
-  const start = CHAPTER_STARTS[index];
-  const end = CHAPTER_STARTS[index + 1];
-
-  if (value < start - fade || value > end) return 0;
-  if (value < start) return (value - start + fade) / fade;
-  if (index < CHAPTER_STARTS.length - 2 && value > end - fade) {
-    return (end - value) / fade;
+// Critically damped tracking. A wheel notch builds speed instead of starting
+// with the largest step. Keep velocity between frames, including reversals.
+export function follow(current, velocity, target, elapsed) {
+  const omega = 1 / 48;
+  const decay = Math.exp(-omega * elapsed);
+  const offset = current - target;
+  const impulse = (velocity + omega * offset) * elapsed;
+  const next = target + (offset + impulse) * decay;
+  const speed = (velocity - omega * impulse) * decay;
+  if (Math.abs(next - target) < .0001 && Math.abs(speed) < .000002) {
+    return { position: target, velocity: 0 };
   }
-  return 1;
+  return { position: next, velocity: speed };
 }
 
-export function getSapporoTowerMotion(progress) {
-  const arrival = smoothRange(progress, 0.08, 0.19);
-  const passage = smoothRange(progress, 0.245, 0.395);
-  const scale = (0.38 + arrival * 0.62) / (1 - passage * 0.94);
+export function crossing(position) {
+  const value = clamp01(position / LAST) * LAST;
+  const lower = Math.min(Math.floor(value), LAST - 1);
+  return pair(lower, lower + 1, value - lower);
+}
+
+export function pair(lower, upper, fraction) {
+  // Give the train and tower a clear approach before the next scene opens.
+  const start = [.27, .34, .16, .38, .16][lower];
   return {
-    scale,
-    x: -16 - passage * scale * 10,
-    y: -10 * passage,
-    opacity: smoothRange(progress, 0.065, 0.14) * (1 - smoothRange(progress, 0.375, 0.405)),
+    lower, upper, fraction,
+    index: fraction < .5 ? lower : upper,
+    progress: lower + (upper - lower) * fraction,
+    sweep: smoothRange(fraction, start, lower === 3 ? .81 : .85),
   };
 }
 
-export function smoothRange(progress, start, end) {
-  const value = clamp01((clamp01(progress) - start) / (end - start));
-  return value * value * (3 - 2 * value);
+export function chapterPose(distance, index) {
+  const enter = smoothRange(-distance, 0, .86);
+  const exit = smoothRange(distance, 0, .86);
+  const zoom = 1.08 + (index === 5 ? .18 : .26) * exit - .08 * enter;
+  const away = Math.abs(distance);
+  const opening = index === 0;
+  const approaching = distance > 0 && (index === 1 || index === 3);
+  const opacity = opening ? 1 - smoothRange(away, .045, .34)
+    : approaching ? 1 - smoothRange(away, .08, index === 3 ? .30 : .385)
+    : 1 - smoothRange(away, .14, .5);
+  const lift = Math.sign(distance) * smoothRange(away, 0, opening ? .42 : .58);
+  // Make room for the tower and the left gatepost as they approach the camera.
+  const slide = approaching ? (index === 1 ? 6 : -6) * smoothRange(away, 0, .4) : 0;
+  return { zoom, opacity, lift, slide };
 }
 
-export function getToriiMotion(progress) {
-  const arrival = smoothRange(progress, 0.46, 0.57);
-  const passage = smoothRange(progress, 0.635, 0.775);
+// Cover a viewport while pinning a point in the photograph to a point on
+// screen. Unlike object-position, this also works when neither axis has slack.
+function pinPhoto(width, height, u, v, x, y) {
+  const aspect = 1672 / 941;
+  const h = Math.max(y / v, (height - y) / (1 - v), x / (u * aspect), (width - x) / ((1 - u) * aspect));
+  return { width: h * aspect, height: h, left: x - u * h * aspect, top: y - v * h };
+}
+
+export function sceneLayout(width, height) {
+  const aspect = width / height;
+  const portrait = aspect <= 1;
+  const narrow = aspect <= .8;
+  const railAspect = narrow ? 852 / 1846 : 1672 / 941;
+  const railWidth = Math.max(width, height * railAspect);
+  const railHeight = railWidth / railAspect;
+  const railLine = railHeight * (narrow ? .705 : .7885);
+  // Keep the tracks above the controls even on ultrawide displays.
+  const top = Math.min((height - railHeight) * (narrow && aspect >= .6 ? .62 : .44), height * .82 - railLine);
+  const tracks = { width: railWidth, height: railHeight, left: (width - railWidth) / 2, top };
+
+  const towerX = width * (portrait ? .5 : .355);
+  const towerY = height * .755;
+  const towerHeight = height * (portrait ? .38 : .655);
+  const gateX = width * (portrait ? .5 : .68);
+  const gateY = height * (portrait ? .85 : .9);
+  const gateWidth = portrait ? Math.min(width * 1.06, height * .75) : Math.min(width * .56, height * 1.06);
+  const gateHeight = gateWidth * 2 / 3;
   return {
-    scale: (0.42 + arrival * 0.52) / (1 - passage * 0.88),
-    x: 17 * (1 - passage),
-    y: 3 - passage * 8,
-    opacity: smoothRange(progress, 0.465, 0.535) * (1 - smoothRange(progress, 0.765, 0.79)),
+    width, height, tracks,
+    railY: top + railLine,
+    trainRun: Math.min(railWidth * .137, width * (portrait ? .085 : .14)),
+    trainZoom: portrait ? 1.62 : 2.14,
+    // Measured vanishing points of Odori's avenue and Maruyama's approach.
+    avenue: pinPhoto(width, height, .5, .721, towerX, height * .707),
+    towerX, towerY, towerHeight,
+    deckY: towerY - towerHeight * .63,
+    path: pinPhoto(width, height, .611, .754, gateX, height * .746),
+    gateX, gateY, gateWidth, gateHeight,
   };
 }
 
-export function interpolateKeyframes(progress, keyframes) {
-  const value = clamp01(progress);
-  const upperIndex = keyframes.findIndex(({ at }) => value <= at);
+export function trainPose(distance, layout) {
+  const approach = smoothRange(distance, 0, .76);
+  const run = smoothRange(distance, 0, .74);
+  return {
+    x: -layout.trainRun * run,
+    zoom: 1 + (layout.trainZoom - 1) * approach,
+    y: layout.height * .14 * smoothRange(distance, .35, .79),
+  };
+}
 
-  if (upperIndex <= 0) return keyframes[0].value;
-  if (upperIndex === -1) return keyframes.at(-1).value;
+export function towerPose(distance, layout) {
+  const approach = smoothRange(distance, 0, .83);
+  const aim = smoothRange(distance, 0, .55);
+  return {
+    zoom: 1 / (1 - .73 * approach),
+    x: (layout.width / 2 - layout.towerX) * aim,
+    y: (layout.height * .44 - layout.deckY) * aim,
+  };
+}
 
-  const lower = keyframes[upperIndex - 1];
-  const upper = keyframes[upperIndex];
-  const mix = (value - lower.at) / (upper.at - lower.at);
+export function gatePose(distance, layout) {
+  const { width, height, gateX, gateWidth, gateHeight } = layout;
+  // Perspective projection at two depths. The opening is ~40% of the gate
+  // width. Continue until BOTH pillars and the lintel have cleared the screen.
+  const farScale = Math.max(2.8 * width / gateWidth, 2.35 * height / gateHeight);
+  const travel = (1 - 1 / farScale) * smoothRange(distance, 0, .78);
+  const scale = 1 / (1 - travel);
+  const x = (width / 2 - gateX) * smoothRange(distance, 0, .44);
+  return {
+    scale, x,
+    y: gateHeight * .17 * (scale - 1),
+    backgroundScale: 1 / (1 - .49 * travel),
+  };
+}
 
-  return lower.value + (upper.value - lower.value) * mix;
+export function forestPose(distance) {
+  const enter = smoothRange(distance, -.68, 0);
+  const pass = smoothRange(distance, 0, .82);
+  const opacity = smoothRange(distance, -.61, -.26) * (1 - smoothRange(distance, .36, .68));
+  return { opacity, y: 17 * pass, scale: 1 + .18 * enter + 1.08 * pass };
 }

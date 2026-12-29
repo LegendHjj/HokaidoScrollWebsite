@@ -1,5 +1,27 @@
 # Winter passage artwork
 
+## First Snow
+
+The opening uses two renderings of the same imagined rail crossing at
+Mount Yōtei. Both were generated with the built-in image generator and
+encoded as WebP. They are interpretive artwork. The text, controls, seal
+and falling snow are separate layers.
+
+- `public/assets/backgrounds/winter-rail.webp` (1672 × 941) frames the
+  train below the summit at dusk. Keep the summit near 44% of the height.
+- `public/assets/backgrounds/winter-rail-portrait.webp` (852 × 1846)
+  pulls back to keep both cars visible on narrow screens. The picture
+  element selects it at aspect ratios of 4:5 or narrower.
+- `public/assets/backgrounds/winter-bridge.webp` (1672 × 941) and
+  `public/assets/backgrounds/winter-bridge-portrait.webp` (852 × 1846)
+  are matching views with the train removed using the built-in image
+  generator. The two pictures in each pair must use the same crop.
+
+The `#train img` polygons in `src/styles.css` isolate the cars in the rail
+artwork. The bridge and cars share the same camera. Only the cars move
+horizontally on the rails. If replacing these pictures, update both
+polygons and the track coordinates in `sceneLayout` together.
+
 ## public/assets/backgrounds/odori-winter.webp
 
 Use case: stylized-concept. Cinematic realistic background plate for Hokkaido winter website, wide 16:9. Odori Park in central Sapporo on a snowy blue-hour evening, photographed from pedestrian eye level looking east down the long straight park promenade. Real modern Japanese urban city blocks with warm office windows on BOTH sides, orderly rows of bare snow-covered deciduous trees, understated amber street lamps and tiny warm winter illuminations, deep clean snow banks along broad path. Vanishing point at horizontal 34 percent of image so an isolated TV tower will be composited there later. NO TOWER in this image. Open blue-black sky occupying upper half, dark uncluttered upper right for white website typography. Rich inky blue palette with restrained copper-gold city lights, atmospheric drifting snow and soft distance haze. Low-rise city skyline not mountain vista. No giant mountains, pagodas, stone shrine lanterns, torii, cherry blossoms, people, text, UI, watermarks. Grounded Sapporo streetscape, premium cinematic matte painting.

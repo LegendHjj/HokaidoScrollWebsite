@@ -1,7 +1,6 @@
 import * as THREE from 'three';
-import { getChapterState, getChapterVisibility, smoothRange } from './scene-state.js';
 
-const SNOW_LEVELS = [0.28, 0.78, 1, 0.58, 0.36, 0.12];
+const SNOW_LEVELS = [.66, .74, 1, .62, .36, .18];
 const WIND_LEVELS = [0.04, 0.16, 0.48, 0.22, 0.08, 0.02];
 const TRAIL_DEPTH = 3.4;
 
@@ -85,6 +84,7 @@ function updatePointerTrail(trail, camera, nx, ny, active, time) {
   const dt = trail.lastTime ? Math.min((time - trail.lastTime) * .001, .05) : 1 / 60;
   trail.lastTime = time;
 
+  if (!active) trail.seen = false;
   if (active) {
     const target = projectPointerToPlane(nx, ny, camera.fov, camera.aspect, TRAIL_DEPTH);
     if (!trail.seen) {
@@ -141,84 +141,66 @@ function updatePointerTrail(trail, camera, nx, ny, active, time) {
   trail.points.geometry.attributes.aSize.needsUpdate = true;
 }
 
-export function createExperience(canvas, { reducedMotion = false } = {}) {
+export function createExperience(canvas) {
   const mobile = window.innerWidth < 760;
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: !mobile, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, mobile ? 1 : 1.5));
-  renderer.setSize(window.innerWidth, window.innerHeight, false);
-
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false });
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0x071321, .027);
-  const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, .1, 100);
-  camera.position.set(0, 0, 14);
+  const camera = new THREE.PerspectiveCamera(42, 1, .1, 100);
+  camera.position.z = 14;
   scene.add(camera);
 
   const texture = makeFlakeTexture();
-  const multiplier = reducedMotion ? 0 : mobile ? .42 : 1;
+  const multiplier = mobile ? .4 : 1;
   const layers = [
-    makePoints(Math.round(620 * multiplier), .1, .42, texture),
-    makePoints(Math.round(290 * multiplier), .19, .58, texture),
-    makePoints(Math.round(90 * multiplier), .36, .72, texture),
+    makePoints(Math.round(1200 * multiplier), .075, .42, texture),
+    makePoints(Math.round(430 * multiplier), .14, .58, texture),
+    makePoints(Math.round(80 * multiplier), .25, .72, texture),
   ];
   layers.forEach(({ points }) => scene.add(points));
-  const pointerTrail = makePointerTrail(texture, camera, !mobile && !reducedMotion && window.matchMedia('(pointer: fine)').matches);
-
-  const lightPoints = makePoints(Math.round(72 * (mobile ? .5 : 1)), .12, 0, texture, 0xf2ad55);
-  lightPoints.points.scale.set(1.2, .22, 1);
-  lightPoints.points.position.y = -4.7;
-  scene.add(lightPoints.points);
+  const pointerTrail = makePointerTrail(texture, camera, window.matchMedia('(pointer: fine)').matches);
 
   const resize = () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, window.innerWidth < 760 ? 1 : 1.5));
-    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    // Soft snow needs less resolution than the artwork underneath it.
+    const ratio = Math.min(devicePixelRatio, 1.25, Math.sqrt(1800000 / (innerWidth * innerHeight)));
+    // Update both together to avoid reallocating at the previous viewport size.
+    renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio);
   };
+  resize();
 
-  let lastTime = 0;
+  let lastTime;
   let lastProgress;
-  const update = (progress, time = 0, pointerX = 0, pointerY = 0, pointerActive = false) => {
-    const { index, localProgress } = getChapterState(progress);
+  const update = ({ lower, upper, sweep, progress, gust }, time, pointer) => {
     const dt = lastTime ? Math.min((time - lastTime) / 16.67, 3) : 1;
-    const travel = lastProgress === undefined ? 0 : THREE.MathUtils.clamp(progress - lastProgress, -.015, .015);
+    const travel = THREE.MathUtils.clamp(progress - (lastProgress ?? progress), -.065, .065);
     lastTime = time;
     lastProgress = progress;
-    const weights = SNOW_LEVELS.map((_, i) => getChapterVisibility(progress, i));
-    const snow = SNOW_LEVELS.reduce((value, level, i) => value + level * weights[i], 0);
-    const wind = WIND_LEVELS.reduce((value, level, i) => value + level * weights[i], 0);
-    const passage = smoothRange(progress, .25, .35) * (1 - smoothRange(progress, .35, .42));
-    scene.fog.density = THREE.MathUtils.lerp(.018, .045, snow);
-    camera.position.x = Math.sin(progress * Math.PI * 1.6) * 1.1;
-    camera.position.y = THREE.MathUtils.lerp(-.7, 1.2, progress) + Math.sin(progress * Math.PI * 6) * .18;
-    camera.position.z = 14 - progress * 1.1;
-    camera.rotation.z = Math.sin(progress * Math.PI * 4) * .006;
-    layers.forEach((layer, layerIndex) => {
-      const speed = (.012 + layerIndex * .014) * (1 + snow) * dt;
-      for (let offset = 0; offset < layer.positions.length; offset += 3) {
-        layer.positions[offset] += wind * speed;
-        layer.positions[offset + 1] -= speed;
-        layer.positions[offset + 2] += travel * (95 + passage * 95);
-        if (layer.positions[offset + 1] < -10) layer.positions[offset + 1] = 13;
-        if (layer.positions[offset] > 18) layer.positions[offset] = -18;
-        if (layer.positions[offset + 2] > 10) layer.positions[offset + 2] -= 18;
-        if (layer.positions[offset + 2] < -8) layer.positions[offset + 2] += 18;
+    const snow = THREE.MathUtils.lerp(SNOW_LEVELS[lower], SNOW_LEVELS[upper], sweep);
+    const wind = THREE.MathUtils.lerp(WIND_LEVELS[lower], WIND_LEVELS[upper], sweep);
+    layers.forEach((layer, i) => {
+      const speed = (.009 + i * .011) * (1 + snow) * dt;
+      const positions = layer.positions;
+      for (let j = 0; j < positions.length; j += 3) {
+        positions[j] += (wind + gust * .7) * speed;
+        positions[j + 1] -= speed;
+        positions[j + 2] += travel * 10;
+        if (positions[j + 1] < -10) positions[j + 1] += 23;
+        if (positions[j] > 18) positions[j] -= 36;
+        if (positions[j + 2] > 10) positions[j + 2] -= 18;
+        if (positions[j + 2] < -8) positions[j + 2] += 18;
       }
       layer.points.geometry.attributes.position.needsUpdate = true;
-      layer.points.material.opacity = snow * (.3 + layerIndex * .17);
-      layer.points.rotation.z = -wind * .2;
+      layer.points.material.opacity = snow * (.55 + i * .14) + gust * .25;
     });
-
-    lightPoints.points.material.opacity = index === 1 ? Math.sin(localProgress * Math.PI) * .65 : 0;
-    updatePointerTrail(pointerTrail, camera, pointerX, pointerY, pointerActive, time);
+    updatePointerTrail(pointerTrail, camera, pointer.x, pointer.y, pointer.active, time);
     renderer.render(scene, camera);
   };
 
   const dispose = () => {
-    layers.concat(lightPoints).forEach(({ points }) => { points.geometry.dispose(); points.material.dispose(); });
-    if (pointerTrail) {
-      camera.remove(pointerTrail.points);
-      pointerTrail.points.geometry.dispose();
-      pointerTrail.points.material.dispose();
+    for (const { points } of [...layers, pointerTrail].filter(Boolean)) {
+      points.geometry.dispose();
+      points.material.dispose();
     }
     texture.dispose();
     renderer.dispose();

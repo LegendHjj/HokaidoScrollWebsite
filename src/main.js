@@ -1,173 +1,337 @@
-import './styles.css';
-import { createExperience } from './experience.js';
-import { CHAPTER_STARTS, clamp01, getChapterState, getChapterVisibility, getSapporoTowerMotion, getToriiMotion, smoothRange } from './scene-state.js';
+import {
+  LAST, chapterPose, clamp01, crossing, follow, forestPose, gatePose,
+  pair, sceneLayout, smoothRange, towerPose, trainPose,
+} from './scene-state.js';
+import { setupSound } from './sound.js';
 
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const loader = document.querySelector('#loader');
-const loaderLine = document.querySelector('#loader-line');
-const loaderPercent = document.querySelector('#loader-percent');
-const images = [...document.images].filter((image) => !image.closest('.loader'));
-let loadedAssets = 0;
-
-const assetPromises = images.map((image) => new Promise((resolve) => {
-  const complete = () => {
-    loadedAssets += 1;
-    const percent = Math.round((loadedAssets / images.length) * 100);
-    loaderPercent.textContent = percent;
-    loaderLine.style.width = `${percent}%`;
-    resolve();
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const masks = CSS.supports('mask-image', 'linear-gradient(black, transparent)');
+const menu = document.querySelector('#chapters');
+const canvas = document.querySelector('#webgl');
+const links = [...menu.querySelectorAll('a')];
+const rail = document.querySelector('.rail');
+const number = document.querySelector('#number');
+const chapterLabel = document.querySelector('#place');
+const line = document.querySelector('.line i');
+const cue = document.querySelector('.cue');
+const reveals = document.querySelectorAll('.reveal');
+const mist = document.querySelector('.mist');
+const railCamera = document.querySelector('.rail-camera');
+const tracks = document.querySelector('.tracks');
+const train = document.querySelector('#train');
+const cityCamera = document.querySelector('.city-camera');
+const tower = document.querySelector('#tower');
+const forest = document.querySelector('#forest');
+const gate = document.querySelector('#gate');
+const stops = [...document.querySelectorAll('section')].map((section, index) => {
+  const reveal = reveals[index];
+  const link = links[index];
+  const label = link.lastChild.textContent;
+  const dot = document.createElement('a');
+  dot.href = link.hash;
+  dot.setAttribute('aria-label', label);
+  rail.append(dot);
+  return {
+    section, link, label, dot, reveal, frame: reveal.firstElementChild,
+    image: reveal.querySelector('img'), sky: reveal.classList.contains('reveal--sky'),
+    story: section.firstElementChild,
+    layers: [...reveal.querySelectorAll('img')],
   };
-  if (image.complete) complete();
-  else {
-    image.addEventListener('load', complete, { once: true });
-    image.addEventListener('error', complete, { once: true });
-  }
-}));
+});
+const ring = document.createElement('i');
+ring.className = 'ring';
+rail.append(ring);
 
-let experience;
-try {
-  if (!reducedMotion) experience = createExperience(document.querySelector('#webgl'), { reducedMotion });
-} catch (error) {
-  document.body.classList.add('no-webgl');
-  console.warn('WebGL atmosphere unavailable; using cinematic image fallback.', error);
+let active = -1;
+function select(index) {
+  if (index === active) return;
+  active = index;
+  number.textContent = stops[index].link.firstElementChild.textContent;
+  chapterLabel.textContent = stops[index].label;
+  stops.forEach(({ section, link, dot }, i) => {
+    section.inert = i !== index;
+    for (const item of [link, dot]) {
+      if (i === index) item.setAttribute('aria-current', 'step');
+      else item.removeAttribute('aria-current');
+    }
+  });
+  cue.hidden = index !== 0;
+  // Warm the next layers before they enter the mask, especially on phones.
+  for (const neighbor of [stops[index - 1], stops[index + 1]]) {
+    if (!neighbor) continue;
+    for (const image of neighbor.layers) image.decode().catch(() => {});
+    if (neighbor === stops[2]) forest.decode().catch(() => {});
+  }
 }
 
-Promise.all(assetPromises).then(() => {
-  loaderPercent.textContent = '100';
-  loaderLine.style.width = '100%';
-  requestAnimationFrame(() => {
-    document.body.classList.add('is-ready');
-    loader.setAttribute('aria-hidden', 'true');
-  });
-});
+let layout;
+function place(element, box) {
+  for (const [property, value] of Object.entries(box)) element.style[property] = value + 'px';
+}
 
-const plates = [...document.querySelectorAll('.scene-plate')];
-const chapters = [...document.querySelectorAll('.chapter')];
-const navLinks = [...document.querySelectorAll('[data-nav]')];
-const progressLine = document.querySelector('#progress-line');
-const currentChapter = document.querySelector('#current-chapter');
-const sapporoTower = document.querySelector('#sapporo-tower');
-const forest = document.querySelector('#forest');
-const birch = document.querySelector('#birch');
-const odori = document.querySelector('#odori');
-const torii = document.querySelector('#torii');
-const snowVeil = document.querySelector('.scene__snow-veil');
-const cursorRing = document.querySelector('#cursor-ring');
-const cursorDot = document.querySelector('#cursor-dot');
-const menuToggle = document.querySelector('#menu-toggle');
-const mobileNav = document.querySelector('#mobile-nav');
+function compose() {
+  layout = sceneLayout(innerWidth, innerHeight);
+  const { railY, towerX, towerY, towerHeight, deckY, gateX, gateY, gateWidth, path } = layout;
+  place(tracks, layout.tracks);
+  railCamera.style.transformOrigin = `50% ${railY}px`;
+  place(stops[1].image, layout.avenue);
+  place(tower, { left: towerX, top: towerY, height: towerHeight });
+  cityCamera.style.transformOrigin = `${towerX}px ${deckY}px`;
+  place(stops[3].image, path);
+  place(gate, { left: gateX, top: gateY, width: gateWidth });
+  stops[3].image.style.transformOrigin = '61.1% 75.4%';
+}
 
-let targetProgress = 0;
-let progress = 0;
-let pointerX = 0;
-let pointerY = 0;
-let pointerActive = false;
-let pageVisible = true;
+function revealScene({ reveal, frame, sky }, amount, throughGate) {
+  const sweeping = masks && amount < 1 && !throughGate;
+  const portal = masks && amount < 1 && throughGate;
+  reveal.style.visibility = 'visible';
+  reveal.classList.toggle('sweeping', sweeping);
+  reveal.classList.toggle('portal', portal);
+  reveal.style.opacity = !masks ? amount : portal ? smoothRange(amount, 0, .17) : 1;
+  if (portal) {
+    // Expand the view through the opening without scaling the aurora with it.
+    const radius = .16 + 2.34 * amount * amount;
+    reveal.style.transform = `scale(${radius})`;
+    frame.style.transform = `scale(${1 / radius})`;
+    return;
+  }
+  // The mask is two viewports tall. Counter its translation in the child
+  // using the child's own (single viewport) height as the percentage base.
+  const offset = sweeping ? (sky ? -2 + 2 * amount : 1 - 2 * amount) : 0;
+  reveal.style.transform = sweeping ? `translate3d(0,${offset * 50}%,0)` : 'none';
+  frame.style.transform = sweeping ? `translate3d(0,${-offset * 100}%,0)` : 'none';
+}
 
-const readScroll = () => {
-  const range = document.documentElement.scrollHeight - window.innerHeight;
-  targetProgress = clamp01(range ? window.scrollY / range : 0);
-};
+function paintStop(index, distance, revealAmount, throughGate) {
+  const { image, story } = stops[index];
+  const { zoom, opacity, lift, slide } = chapterPose(distance, index);
+  revealScene(stops[index], revealAmount, throughGate);
+  if (index === 0) {
+    const pose = trainPose(distance, layout);
+    train.style.transform = `translate3d(${pose.x}px,0,0)`;
+    railCamera.style.transform = `translate3d(0,${pose.y}px,0) scale(${pose.zoom})`;
+    cue.style.opacity = opacity;
+  } else if (index === 1) {
+    const pose = towerPose(distance, layout);
+    cityCamera.style.transform = `translate3d(${pose.x}px,${pose.y}px,0) scale(${pose.zoom})`;
+  } else if (index === 3) {
+    const pose = gatePose(distance, layout);
+    image.style.transform = `translate3d(${pose.x}px,0,0) scale(${pose.backgroundScale})`;
+    gate.style.transform = `translate3d(${pose.x}px,${pose.y}px,0) scale(${pose.scale})`;
+  } else {
+    image.style.transform = `scale(${zoom})`;
+  }
 
-window.addEventListener('scroll', readScroll, { passive: true });
-window.addEventListener('resize', () => { readScroll(); experience?.resize(); }, { passive: true });
-window.addEventListener('pointermove', (event) => {
-  pointerX = event.clientX / window.innerWidth - .5;
-  pointerY = event.clientY / window.innerHeight - .5;
-  pointerActive = true;
-  cursorRing.style.transform = `translate3d(${event.clientX - cursorRing.offsetWidth / 2}px,${event.clientY - cursorRing.offsetHeight / 2}px,0)`;
-  cursorDot.style.transform = `translate3d(${event.clientX - 1}px,${event.clientY - 1}px,0)`;
+  story.style.visibility = opacity ? 'visible' : 'hidden';
+  story.style.opacity = opacity;
+  const shift = layout.width > layout.height ? slide : 0;
+  const rise = index === 0 ? 16 : 7;
+  story.style.transform = `translate3d(${shift}vw,${-lift * rise}vh,0) scale(${1 + lift * .055})`;
+  if (index === 2) {
+    const pose = forestPose(distance);
+    forest.style.visibility = pose.opacity ? 'visible' : 'hidden';
+    forest.style.opacity = pose.opacity;
+    forest.style.transform = `translate3d(0,${pose.y}vh,0) scale(${pose.scale})`;
+  }
+}
+
+let showing = [];
+let weather;
+function paint({ lower, upper, fraction, sweep, index, progress }) {
+  select(index);
+  const visible = reduced.matches || sweep === 0 || sweep === 1 ? [index] : [lower, upper];
+  for (const i of showing) {
+    if (visible.includes(i)) continue;
+    const { reveal, story } = stops[i];
+    reveal.style.visibility = 'hidden';
+    story.style.visibility = 'hidden';
+    if (i === 2) forest.style.visibility = 'hidden';
+  }
+  showing = visible;
+
+  for (const i of visible) {
+    const distance = i === lower ? fraction : fraction - 1;
+    paintStop(i, reduced.matches ? 0 : distance, reduced.matches || i === lower ? 1 : sweep, lower === 3 && i === upper);
+  }
+
+  const gust = 4 * sweep * (1 - sweep);
+  const fromSky = stops[upper].sky;
+  mist.style.opacity = gust * (lower === 3 ? .23 : upper === 2 ? .85 : .45);
+  mist.style.transform = `translate3d(0,${(sweep - .5) * (fromSky ? 80 : -80)}%,0)`;
+  const marker = reduced.matches ? index : progress;
+  ring.style.transform = `translate3d(0,calc(var(--interval) * ${marker}),0)`;
+  line.style.transform = `scaleX(${(marker + 1) / stops.length})`;
+  weather = { lower, upper, sweep, gust, progress };
+}
+
+// The real section offsets are also the hash targets. Measure only on resize,
+// so mobile toolbar changes and subpixel section heights can't skew the route.
+let step;
+let target;
+let position;
+let velocity = 0;
+let flight;
+let lastTime;
+let request;
+let atmosphere;
+const pointer = { x: 0, y: 0, active: false };
+const schedule = () => { request ??= requestAnimationFrame(tick); };
+function scrollPosition() {
+  const value = clamp01(scrollY / (step * LAST)) * LAST;
+  // An anchor is rounded to a physical pixel when scrolled into view.
+  return Math.abs(value - Math.round(value)) * step < 1 ? Math.round(value) : value;
+}
+
+function measure() {
+  compose();
+  const nextStep = stops[LAST].section.offsetTop / LAST;
+  if (step && step !== nextStep) {
+    window.scrollTo({ top: nextStep * target, behavior: 'instant' });
+  }
+  step = nextStep;
+  target = scrollPosition();
+  if (position === undefined || reduced.matches) {
+    flight = null;
+    velocity = 0;
+    position = target;
+  }
+  if (!flight) paint(crossing(position));
+  atmosphere?.resize();
+  schedule();
+}
+
+function tick(time) {
+  request = null;
+  if (document.hidden || menu.open) {
+    lastTime = undefined;
+    return;
+  }
+  const dt = lastTime ? Math.min(time - lastTime, 64) : 16.67;
+  lastTime = time;
+
+  if (flight) {
+    const { from, to, queued } = flight;
+    flight.elapsed += dt * (queued != null || target !== to ? 3 : 1);
+    const t = smoothRange(flight.elapsed, 0, 1550);
+    if (Math.abs(to - from) > 1) {
+      paint(pair(Math.min(from, to), Math.max(from, to), from < to ? t : 1 - t));
+    } else {
+      position = from + (to - from) * t;
+      paint(crossing(position));
+    }
+    if (t === 1) {
+      position = to;
+      flight = null;
+      if (queued != null) go(queued);
+    }
+  } else if (position !== target || velocity) {
+    if (reduced.matches) position = target;
+    else ({ position, velocity } = follow(position, velocity, target, dt));
+    paint(crossing(position));
+  }
+
+  const snowing = atmosphere && !canvas.hidden && !reduced.matches;
+  if (snowing) atmosphere.update(weather, time, pointer);
+  if (flight || position !== target || velocity || snowing) schedule();
+  else lastTime = undefined;
+}
+
+window.addEventListener('scroll', () => {
+  const next = scrollPosition();
+  if (next === target) return;
+  target = next;
+  if (flight) {
+    flight.queued = null;
+    if (Math.abs(flight.to - flight.from) <= 1) flight = null;
+  }
+  schedule();
 }, { passive: true });
+window.addEventListener('resize', measure);
+document.addEventListener('visibilitychange', schedule);
+window.addEventListener('pointermove', (event) => {
+  if (event.pointerType !== 'mouse') return;
+  pointer.x = event.clientX / innerWidth * 2 - 1;
+  pointer.y = 1 - event.clientY / innerHeight * 2;
+  pointer.active = true;
+}, { passive: true });
+document.documentElement.addEventListener('pointerleave', () => { pointer.active = false; });
 
-document.querySelectorAll('a, button').forEach((element) => {
-  element.addEventListener('pointerenter', () => cursorRing.classList.add('is-hovering'));
-  element.addEventListener('pointerleave', () => cursorRing.classList.remove('is-hovering'));
-});
+function go(index) {
+  if (menu.open) menu.close();
+  if (flight) {
+    // Coalesce repeated arrow presses without jumping back to a resting frame.
+    flight.queued = index === flight.to ? null : index;
+    return;
+  }
+  const stop = stops[index];
+  if (location.hash !== stop.link.hash) history.pushState(null, '', stop.link.hash);
+  window.scrollTo({ top: stop.section.offsetTop, behavior: 'instant' });
+  target = index;
+  velocity = 0;
+  if (reduced.matches) {
+    position = target;
+    paint(crossing(position));
+  } else if (active !== index) {
+    // Compose a direct transition instead of flashing every intervening title.
+    const from = Math.abs(index - position) <= 1 ? position : active;
+    flight = { from, to: index, elapsed: 0 };
+  }
+  schedule();
+}
 
-document.addEventListener('visibilitychange', () => { pageVisible = !document.hidden; });
-document.querySelector('#restart').addEventListener('click', () => {
-  history.replaceState(null, '', '#chapter-00');
-  window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
-});
-
-menuToggle.addEventListener('click', () => {
-  const open = menuToggle.getAttribute('aria-expanded') !== 'true';
-  menuToggle.setAttribute('aria-expanded', String(open));
-  menuToggle.querySelector('.sr-only').textContent = open ? 'Close chapter menu' : 'Open chapter menu';
-  mobileNav.classList.toggle('is-open', open);
-});
-
-mobileNav.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => {
-  menuToggle.setAttribute('aria-expanded', 'false');
-  menuToggle.querySelector('.sr-only').textContent = 'Open chapter menu';
-  mobileNav.classList.remove('is-open');
-}));
-
-let previousTime = 0;
-const animate = (time) => {
-  const elapsed = previousTime ? Math.min(time - previousTime, 64) : 16.67;
-  previousTime = time;
-  progress += (targetProgress - progress) * (reducedMotion ? 1 : 1 - Math.exp(-elapsed / 120));
-  const state = getChapterState(progress);
-  const weights = Array.from({ length: 6 }, (_, index) => getChapterVisibility(progress, index));
-  const lookX = reducedMotion ? 0 : pointerX;
-  const lookY = reducedMotion ? 0 : pointerY;
-
-  progressLine.style.transform = `scaleY(${progress})`;
-  currentChapter.textContent = String(state.index).padStart(2, '0');
-  navLinks.forEach((link) => link.classList.toggle('is-active', Number(link.dataset.nav) === state.index));
-
-  chapters.forEach((chapter, index) => {
-    const start = CHAPTER_STARTS[index];
-    const end = CHAPTER_STARTS[index + 1];
-    const textStart = start + (index === 2 || index === 4 ? .05 : 0);
-    const opacity = (index === 0 ? 1 : smoothRange(progress, textStart, textStart + .018)) *
-      (index === 5 ? 1 : 1 - smoothRange(progress, end - .09, end - .035));
-    const content = chapter.querySelector('.chapter__content');
-    content.style.opacity = reducedMotion ? Number(state.index === index) : opacity;
-    content.style.transform = reducedMotion ? 'none' : `translate3d(0,${(1 - opacity) * -22}px,0)`;
-    chapter.inert = state.index !== index || (!reducedMotion && opacity < .1);
-    content.style.visibility = state.index === index || opacity > .01 ? 'visible' : 'hidden';
+document.querySelectorAll('a[href^="#chapter-"]').forEach((link) => {
+  link.addEventListener('click', (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    go(stops.findIndex(({ section }) => link.hash === '#' + section.id));
   });
+});
 
-  plates.forEach((plate) => {
-    const depth = Number(plate.dataset.depth);
-    const strength = Number(plate.dataset.strength || 1);
-    const index = Number(plate.dataset.chapter);
-    const travel = smoothRange(progress, CHAPTER_STARTS[index] - .045, index === 4 ? 1 : CHAPTER_STARTS[index + 1] + .035);
-    // The incoming plate covers an opaque outgoing plate, avoiding a black dip.
-    const reveal = index === 0 ? 1 : smoothRange(progress, CHAPTER_STARTS[index] - .035, CHAPTER_STARTS[index] + .015);
-    const retire = index === 4 ? 1 : 1 - smoothRange(progress, CHAPTER_STARTS[index + 1] + .015, CHAPTER_STARTS[index + 1] + .025);
-    plate.style.opacity = reveal * retire * strength;
-    plate.style.transform = reducedMotion ? 'none' : `translate3d(${lookX * depth * 34}px,${lookY * depth * 22 - travel * 12}px,0) scale(${1.035 + travel * .24})`;
-    if (index === 4) plate.style.filter = `saturate(.8) brightness(${.82 + smoothRange(progress, .85, 1) * .43})`;
-  });
+const move = (delta) => go(((flight?.queued ?? flight?.to ?? active) + delta + stops.length) % stops.length);
+document.querySelector('#prev').addEventListener('click', () => move(-1));
+document.querySelector('#next').addEventListener('click', () => move(1));
+document.addEventListener('keydown', (event) => {
+  if (menu.open || event.altKey || event.metaKey || event.ctrlKey || event.repeat) return;
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    event.preventDefault();
+    move(event.key === 'ArrowRight' ? 1 : -1);
+  }
+});
+document.querySelector('#menu-toggle').addEventListener('click', () => menu.showModal());
+document.querySelector('#close').addEventListener('click', () => menu.close());
+menu.addEventListener('click', (event) => {
+  if (event.target === menu && event.clientX < menu.getBoundingClientRect().left) menu.close();
+});
+menu.addEventListener('close', schedule);
 
-  const towerMotion = getSapporoTowerMotion(reducedMotion ? 0.25 : progress);
-  sapporoTower.style.opacity = reducedMotion ? weights[1] : towerMotion.opacity;
-  sapporoTower.style.transform = `translate3d(calc(${towerMotion.x}vw + ${lookX * 10}px),calc(${towerMotion.y}vh + ${lookY * 6}px),0) scale(${towerMotion.scale})`;
-  const cityPassage = reducedMotion ? 0 : smoothRange(progress, .22, .375);
-  const cityVisibility = smoothRange(progress, .1, .16) * (1 - smoothRange(progress, .33, .385));
-  odori.style.opacity = cityVisibility * .8;
-  odori.style.transform = `translate3d(${lookX * 22}px,${cityPassage * 46}vh,0) scale(${1.04 + cityPassage * 1.7})`;
-  const forestTravel = reducedMotion ? 0 : smoothRange(progress, .35, .59);
-  const forestVisibility = smoothRange(progress, .31, .39) * (1 - smoothRange(progress, .57, .62));
-  forest.style.opacity = forestVisibility * .86;
-  forest.style.transform = `translate3d(${lookX * 26}px,${forestTravel * 20}vh,0) scale(${1.02 + forestTravel * 1.5})`;
-  const finalTrees = smoothRange(progress, .775, .825) * (1 - smoothRange(progress, .925, .975));
-  const birchTravel = progress < .7 ? forestTravel : reducedMotion ? 0 : smoothRange(progress, .8, .97);
-  birch.style.opacity = Math.max(forestVisibility, finalTrees) * .68;
-  birch.style.transform = `translate3d(${lookX * 36}px,${birchTravel * 26}vh,0) scale(${1.08 + birchTravel * 2.1})`;
-  const gateMotion = getToriiMotion(reducedMotion ? .59 : progress);
-  torii.style.opacity = reducedMotion ? weights[3] : gateMotion.opacity;
-  torii.style.transform = `translate3d(calc(${gateMotion.x}vw + ${lookX * 16}px),calc(${gateMotion.y}vh + ${lookY * 8}px),0) scale(${gateMotion.scale})`;
-  const gust = smoothRange(progress, .305, .35) * (1 - smoothRange(progress, .35, .415));
-  snowVeil.style.opacity = reducedMotion ? 0 : gust * .38;
+async function setupWeather() {
+  measure();
+  if (reduced.matches || atmosphere) return;
+  if (!canvas.getContext('webgl2', { alpha: true, antialias: false })) return;
+  try {
+    const { createExperience } = await import('./experience.js');
+    if (reduced.matches || atmosphere || canvas.hidden) return;
+    atmosphere = createExperience(canvas);
+    schedule();
+  } catch {
+    // The landscapes, motion and controls work independently of WebGL.
+    canvas.hidden = true;
+  }
+}
 
-  if (pageVisible) experience?.update(progress, time, pointerX * 2, pointerY * -2, pointerActive);
-  requestAnimationFrame(animate);
-};
+canvas.addEventListener('webglcontextlost', (event) => {
+  event.preventDefault();
+  canvas.hidden = true;
+});
+canvas.addEventListener('webglcontextrestored', () => {
+  canvas.hidden = false;
+  // Let Three.js finish restoring its buffers before the next draw.
+  requestAnimationFrame(setupWeather);
+});
 
-readScroll();
-progress = targetProgress;
-requestAnimationFrame(animate);
+setupSound();
+const initial = stops.find(({ link }) => link.hash === location.hash);
+if (initial && !scrollY) window.scrollTo(0, initial.section.offsetTop);
+reduced.addEventListener('change', setupWeather);
+setupWeather();
